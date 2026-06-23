@@ -1,0 +1,81 @@
+{% load custom_filters %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorkOS – Create Account</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+body{background:linear-gradient(135deg,#064e3b 0%,#065f46 50%,#0f766e 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+.auth-wrap{display:grid;grid-template-columns:1fr 1fr;gap:40px;max-width:860px;width:100%;align-items:center}
+@media(max-width:640px){.auth-wrap{grid-template-columns:1fr}.hero-side{display:none}}
+.hero-side{color:#fff}
+.hero-title{font-size:30px;font-weight:800;line-height:1.2;margin-bottom:12px}
+.hero-sub{font-size:14px;opacity:.7;line-height:1.6;margin-bottom:24px}
+.feature-item{display:flex;align-items:center;gap:10px;font-size:13px;opacity:.85;margin-bottom:10px}
+.check-icon{width:20px;height:20px;background:rgba(255,255,255,.15);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.auth-card{background:#fff;border-radius:24px;box-shadow:0 32px 80px rgba(0,0,0,.25);padding:36px 32px;animation:appear .5s ease}
+@keyframes appear{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.auth-title{font-size:20px;font-weight:800;color:#111827;margin-bottom:4px}
+.auth-sub{font-size:12px;color:#9ca3af;margin-bottom:24px}
+.form-label{font-size:11px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:5px}
+.form-control{border:1.5px solid #e5e7eb;border-radius:10px;padding:9px 13px;font-size:13px;width:100%;transition:all .2s;outline:none}
+.form-control:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.15)}
+.btn-submit{background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:11px;padding:11px;font-size:14px;font-weight:700;width:100%;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn-submit:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(16,185,129,.4)}
+.free-box{margin-top:20px;background:rgba(255,255,255,.1);border-radius:14px;padding:14px 16px}
+.free-box .label{font-size:10px;opacity:.5;margin-bottom:4px}
+.free-box .value{font-size:13px;font-weight:600}
+.error-box{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px 14px;font-size:12px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="hero-side">
+    <div style="font-size:38px;margin-bottom:14px">💼</div>
+    <div class="hero-title">Your freelance OS,<br>finally.</div>
+    <div class="hero-sub">Everything a solo freelancer needs in one clean dashboard.</div>
+
+    <div class="feature-item"><div class="check-icon">✓</div>Client &amp; project management</div>
+    <div class="feature-item"><div class="check-icon">✓</div>Time tracking with live timer</div>
+    <div class="feature-item"><div class="check-icon">✓</div>Invoice generator with tax support</div>
+    <div class="feature-item"><div class="check-icon">✓</div>Workpad – notes, plans &amp; schedule</div>
+    <div class="feature-item"><div class="check-icon">✓</div>Smart scope creep alerts</div>
+
+    <div class="free-box">
+      <div class="label">100% Free — no credit card needed</div>
+      <div class="value">Unlimited clients · Unlimited projects · All features</div>
+    </div>
+  </div>
+
+  <div class="auth-card">
+    <div class="auth-title">Create your account</div>
+    <div class="auth-sub">Free forever. Start in under a minute.</div>
+    {% if error %}<div class="error-box"><i class="bi bi-exclamation-circle me-1"></i>{{ error }}</div>{% endif %}
+    <form method="post" action="/register/">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label class="form-label">Full name</label>
+        <input type="text" name="name" class="form-control" placeholder="Arjun Sharma" required autofocus>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Email address</label>
+        <input type="email" name="email" class="form-control" placeholder="you@example.com" required>
+      </div>
+      <div class="mb-4">
+        <label class="form-label">Password</label>
+        <input type="password" name="password" class="form-control" placeholder="Min 6 characters" required>
+      </div>
+      <button type="submit" class="btn-submit">
+        <i class="bi bi-person-check-fill"></i> Get started free
+      </button>
+    </form>
+    <div class="text-center mt-4" style="font-size:13px;color:#9ca3af">
+      Already have an account?
+      <a href="/login/" style="color:#10b981;font-weight:600;text-decoration:none">Sign in</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

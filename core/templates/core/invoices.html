@@ -1,0 +1,115 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+{% block title %}Invoices{% endblock %}
+{% block topbar_title %}Invoices{% endblock %}
+{% block topbar_sub %}{{ invoices|length }} total invoices{% endblock %}
+{% block topbar_actions %}
+<a href="/invoices/add/" class="btn-primary-custom btn-sm-custom"><i class="bi bi-plus-lg"></i> <span class="topbar-label">Create</span></a>
+{% endblock %}
+{% block extra_head %}
+<style>
+.inv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+@media(max-width:900px){.inv-stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.inv-stats{grid-template-columns:1fr 1fr}}
+.inv-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.inv-table{width:100%;min-width:580px;font-size:13px;border-collapse:collapse}
+.inv-table th{font-size:10px;font-weight:600;color:#9ca3af;text-align:left;padding:8px 16px;border-bottom:1px solid #f3f4f6;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.inv-table td{padding:13px 16px;border-bottom:1px solid #f9fafb;color:#111827;vertical-align:middle}
+.inv-table tr:hover td{background:#fafafa}
+</style>
+{% endblock %}
+{% block content %}
+<div class="inv-stats">
+  <div class="stat-card blue animate-delay-1">
+    <div class="stat-icon blue"><i class="bi bi-receipt"></i></div>
+    <div class="stat-val" style="font-size:18px">₹{{ stats.total_invoiced|default:0|floatformat:0 }}</div>
+    <div class="stat-label">Total invoiced</div>
+  </div>
+  <div class="stat-card green animate-delay-2">
+    <div class="stat-icon green"><i class="bi bi-check-circle-fill"></i></div>
+    <div class="stat-val" style="font-size:18px">₹{{ stats.collected|default:0|floatformat:0 }}</div>
+    <div class="stat-label">Collected</div>
+    <div class="stat-change up">Paid</div>
+  </div>
+  <div class="stat-card amber animate-delay-3">
+    <div class="stat-icon amber"><i class="bi bi-hourglass-split"></i></div>
+    <div class="stat-val" style="font-size:18px">₹{{ stats.outstanding|default:0|floatformat:0 }}</div>
+    <div class="stat-label">Outstanding</div>
+    <div class="stat-change down">Awaiting</div>
+  </div>
+  <div class="stat-card red animate-delay-4">
+    <div class="stat-icon red"><i class="bi bi-exclamation-circle-fill"></i></div>
+    <div class="stat-val" style="font-size:18px">₹{{ stats.overdue_amt|default:0|floatformat:0 }}</div>
+    <div class="stat-label">Overdue</div>
+  </div>
+</div>
+
+<div class="d-flex gap-2 mb-4 filter-row" style="overflow-x:auto;padding-bottom:4px">
+  {% for s in invoice_statuses %}
+  <a href="/invoices/?status={{ s }}" class="filter-btn {% if status_filter == s %}active{% endif %}">{{ s|title }}</a>
+  {% endfor %}
+</div>
+
+{% if invoices %}
+<div class="card">
+  <div class="inv-table-wrap">
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>Invoice</th>
+          <th>Client</th>
+          <th class="inv-hide-mobile">Issued</th>
+          <th class="inv-hide-mobile">Due</th>
+          <th>Amount</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td>
+            <div style="font-weight:700">{{ inv.invoice_number }}</div>
+            <span class="badge-status badge-{{ inv.status }}">{{ inv.get_status_display }}</span>
+          </td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <div class="avatar avatar-{{ forloop.counter0 }}" style="width:28px;height:28px;font-size:10px">{{ inv.client.name|slice:":2"|upper }}</div>
+              <div>
+                <div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px">{{ inv.client.name }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="inv-hide-mobile"><span class="text-muted-sm">{{ inv.issue_date|date:"M j, Y" }}</span></td>
+          <td class="inv-hide-mobile">
+            {% if inv.due_date %}
+            <span class="text-muted-sm {% if inv.status == 'overdue' %}text-danger fw-semibold{% endif %}">{{ inv.due_date|date:"M j, Y" }}</span>
+            {% else %}<span class="text-muted-sm">—</span>{% endif %}
+          </td>
+          <td><span style="font-weight:800;white-space:nowrap">₹{{ inv.total|floatformat:0 }}</span></td>
+          <td>
+            <div class="d-flex gap-1 align-items-center">
+              <a href="/invoices/{{ inv.pk }}/" class="btn-ghost p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center" title="View"><i class="bi bi-eye" style="font-size:12px"></i></a>
+              {% if inv.status != 'paid' %}
+              <a href="/invoices/{{ inv.pk }}/mark-paid/" onclick="return confirm('Mark as paid?')" class="btn-ghost p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:#10b981" title="Mark paid"><i class="bi bi-check-lg" style="font-size:13px"></i></a>
+              {% endif %}
+              <a href="/invoices/{{ inv.pk }}/edit/" class="btn-ghost p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center" title="Edit"><i class="bi bi-pencil" style="font-size:11px"></i></a>
+              <a href="/invoices/{{ inv.pk }}/delete/" onclick="return confirm('Delete {{ inv.invoice_number }}?')" class="btn-danger p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center" title="Delete"><i class="bi bi-trash" style="font-size:11px"></i></a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-state-icon">🧾</div>
+    <div style="font-size:15px;font-weight:700;color:#374151">No invoices yet</div>
+    <div class="text-muted-sm mt-1 mb-4">Create your first invoice and get paid faster</div>
+    <a href="/invoices/add/" class="btn-primary-custom"><i class="bi bi-plus-lg"></i> Create invoice</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

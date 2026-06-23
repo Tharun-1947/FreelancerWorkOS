@@ -1,0 +1,237 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+{% block title %}Settings{% endblock %}
+{% block topbar_title %}Settings & Profile{% endblock %}
+{% block topbar_sub %}Manage your account, security and preferences{% endblock %}
+{% block extra_head %}
+<style>
+.settings-grid{display:grid;grid-template-columns:220px 1fr;gap:20px;align-items:start}
+.settings-nav{position:sticky;top:80px}
+.tab-nav-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;cursor:pointer;text-decoration:none;font-size:13px;font-weight:500;transition:all .2s;margin-bottom:2px}
+.tab-nav-item:not(.active){color:#6b7280}.tab-nav-item:not(.active):hover{background:#f9fafb;color:#374151}
+.tab-nav-item.active{background:#f0fdf4;color:#065f46;font-weight:600}
+.tab-nav-item.danger-tab.active{background:#fef2f2;color:#991b1b}
+.tab-nav-item.danger-tab:hover{background:#fef2f2;color:#dc2626}
+.security-check{display:flex;align-items:flex-start;gap:12px;padding:14px;border-radius:12px;background:#f0fdf4;border:1px solid #a7f3d0;margin-bottom:10px}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:44px}
+.pw-toggle{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#9ca3af;cursor:pointer;font-size:15px;padding:2px}
+@media(max-width:768px){
+  .settings-grid{grid-template-columns:1fr}
+  .settings-nav{position:static;display:flex;overflow-x:auto;gap:4px;padding-bottom:4px;margin-bottom:4px}
+  .settings-nav .card{display:flex;flex-direction:row;padding:8px;min-width:max-content;border-radius:12px}
+  .tab-nav-item{white-space:nowrap;padding:7px 12px;border-radius:8px;margin-bottom:0}
+  .profile-card-aside{display:none}
+}
+</style>
+{% endblock %}
+{% block content %}
+<div class="settings-grid">
+  <!-- Left nav -->
+  <div class="settings-nav">
+    <div class="card p-2 mb-3">
+      <a href="?tab=profile" class="tab-nav-item {% if active_tab == 'profile' or not active_tab %}active{% endif %}"><i class="bi bi-person-circle"></i> Profile</a>
+      <a href="?tab=security" class="tab-nav-item {% if active_tab == 'security' %}active{% endif %}"><i class="bi bi-shield-lock-fill"></i> Security</a>
+      <a href="?tab=activity" class="tab-nav-item {% if active_tab == 'activity' %}active{% endif %}"><i class="bi bi-clock-history"></i> Activity</a>
+      <a href="?tab=danger" class="tab-nav-item danger-tab {% if active_tab == 'danger' %}active{% endif %}"><i class="bi bi-exclamation-triangle-fill"></i> Danger zone</a>
+    </div>
+    <div class="card p-4 text-center profile-card-aside">
+      <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#10b981,#34d399);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff;margin:0 auto 12px;box-shadow:0 6px 18px rgba(16,185,129,.3)">
+        {{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}
+      </div>
+      <div style="font-size:14px;font-weight:700;color:#111827">{{ request.user.get_full_name|default:request.user.username }}</div>
+      <div class="text-muted-sm mt-1" style="word-break:break-all">{{ request.user.email }}</div>
+      <div class="mt-2"><span class="badge-status badge-active">Active</span></div>
+      <div class="text-muted-sm mt-2">Joined {{ request.user.date_joined|date:"N Y" }}</div>
+    </div>
+  </div>
+
+  <!-- Right content -->
+  <div>
+    <!-- PROFILE -->
+    {% if active_tab == 'profile' or not active_tab %}
+    <div class="card p-4 p-sm-5" style="animation:slideUp .3s ease">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div style="width:40px;height:40px;background:#dbeafe;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#1d4ed8;font-size:18px;flex-shrink:0"><i class="bi bi-person-fill"></i></div>
+        <div><h2 style="font-size:15px;font-weight:700;color:#111827;margin:0">Profile information</h2><div class="text-muted-sm">Update your personal details</div></div>
+      </div>
+      {% if saved %}<div style="background:#d1fae5;border:1px solid #a7f3d0;border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:#065f46;display:flex;align-items:center;gap:8px"><i class="bi bi-check-circle-fill"></i>Profile updated successfully!</div>{% endif %}
+      {% if error %}<div style="background:#fee2e2;border:1px solid #fecaca;border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:#991b1b"><i class="bi bi-exclamation-circle me-1"></i>{{ error }}</div>{% endif %}
+      <form method="post" action="/settings/">{% csrf_token %}
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label-custom">Full name</label><input name="name" class="form-control-custom" value="{{ request.user.get_full_name }}" placeholder="Your full name" required></div>
+          <div class="col-12">
+            <label class="form-label-custom">Email address</label>
+            <div style="position:relative"><input type="email" class="form-control-custom" value="{{ request.user.email }}" disabled style="background:#f9fafb;color:#9ca3af;cursor:not-allowed;padding-right:90px"><span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:10px;background:#e5e7eb;color:#6b7280;padding:2px 7px;border-radius:10px;font-weight:600">VERIFIED</span></div>
+            <div class="text-muted-sm mt-1">Email cannot be changed for security reasons</div>
+          </div>
+          <div class="col-12 col-sm-6">
+            <label class="form-label-custom">Default hourly rate</label>
+            <div style="position:relative"><span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-weight:700;color:#6b7280;font-size:13px">₹</span><input name="hourly_rate" type="number" class="form-control-custom" style="padding-left:28px" value="{{ profile.hourly_rate }}" placeholder="1500" min="0"></div>
+          </div>
+          <div class="col-12 col-sm-6">
+            <label class="form-label-custom">Currency</label>
+            <select name="currency" class="form-control-custom">
+              <option value="INR" {% if profile.currency == 'INR' %}selected{% endif %}>🇮🇳 INR – Indian Rupee</option>
+              <option value="USD" {% if profile.currency == 'USD' %}selected{% endif %}>🇺🇸 USD – US Dollar</option>
+              <option value="EUR" {% if profile.currency == 'EUR' %}selected{% endif %}>🇪🇺 EUR – Euro</option>
+              <option value="GBP" {% if profile.currency == 'GBP' %}selected{% endif %}>🇬🇧 GBP – British Pound</option>
+            </select>
+          </div>
+          <div class="col-12 pt-1"><button type="submit" class="btn-primary-custom"><i class="bi bi-check-lg"></i> Save changes</button></div>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <!-- SECURITY -->
+    {% if active_tab == 'security' %}
+    <div style="animation:slideUp .3s ease">
+      <div class="card p-4 p-sm-5 mb-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div style="width:40px;height:40px;background:#d1fae5;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#059669;font-size:18px;flex-shrink:0"><i class="bi bi-key-fill"></i></div>
+          <div><h2 style="font-size:15px;font-weight:700;color:#111827;margin:0">Change password</h2><div class="text-muted-sm">Min 8 chars · 1 number · 1 uppercase letter</div></div>
+        </div>
+        {% if pw_success %}<div style="background:#d1fae5;border:1px solid #a7f3d0;border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:#065f46"><i class="bi bi-check-circle-fill me-1"></i>Password changed successfully!</div>{% endif %}
+        {% if pw_error %}<div style="background:#fee2e2;border:1px solid #fecaca;border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:#991b1b"><i class="bi bi-exclamation-circle me-1"></i>{{ pw_error }}</div>{% endif %}
+        <form method="post" action="/settings/password/">{% csrf_token %}
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label-custom">Current password</label>
+              <div class="pw-wrap"><input type="password" name="current_password" id="cur_pw" class="form-control-custom" placeholder="Enter current password" required><button type="button" class="pw-toggle" onclick="togglePw('cur_pw','e0')"><i class="bi bi-eye" id="e0"></i></button></div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label-custom">New password</label>
+              <div class="pw-wrap"><input type="password" name="new_password" id="new_pw" class="form-control-custom" placeholder="Min 8 chars" required oninput="checkStrength(this.value)"><button type="button" class="pw-toggle" onclick="togglePw('new_pw','e1')"><i class="bi bi-eye" id="e1"></i></button></div>
+              <div id="strengthBar" style="display:none;margin-top:6px">
+                <div style="height:4px;background:#e5e7eb;border-radius:2px;overflow:hidden"><div id="strengthFill" style="height:100%;width:0;transition:all .3s;border-radius:2px"></div></div>
+                <div id="strengthText" class="text-muted-sm mt-1"></div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label-custom">Confirm new password</label>
+              <div class="pw-wrap"><input type="password" name="confirm_password" id="conf_pw" class="form-control-custom" placeholder="Repeat password" required oninput="checkMatch()"><button type="button" class="pw-toggle" onclick="togglePw('conf_pw','e2')"><i class="bi bi-eye" id="e2"></i></button></div>
+              <div id="matchMsg" class="text-muted-sm mt-1"></div>
+            </div>
+            <div class="col-12 pt-1"><button type="submit" class="btn-primary-custom"><i class="bi bi-shield-check"></i> Update password</button></div>
+          </div>
+        </form>
+      </div>
+      <div class="card p-4 p-sm-5">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div style="width:40px;height:40px;background:#fef3c7;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#d97706;font-size:18px;flex-shrink:0"><i class="bi bi-shield-check"></i></div>
+          <div><h2 style="font-size:15px;font-weight:700;color:#111827;margin:0">Security overview</h2><div class="text-muted-sm">Active protections on your account</div></div>
+        </div>
+        {% for label,desc in security_checks %}{% endfor %}
+        {% for item in "CSRF protection enabled|All forms protected against cross-site forgery,Brute-force lockout|Login locked after 5 failed attempts (5 min),Secure session cookies|HttpOnly cookies prevent JavaScript access,Input sanitisation|All inputs sanitised against XSS & injection,Data isolation|Every query filtered by your user ID,Security headers|CSP · X-Frame-Options · Referrer-Policy active"|split:"," %}
+        <div class="security-check">
+          <i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1" style="font-size:16px"></i>
+          <div><div style="font-size:13px;font-weight:600;color:#065f46">{% if "|" in item %}{{ item|cut:"|"|truncatechars:50 }}{% endif %}</div></div>
+        </div>
+        {% endfor %}
+        <div class="security-check"><i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1" style="font-size:16px"></i><div><div style="font-size:13px;font-weight:600;color:#065f46">CSRF protection</div><div class="text-muted-sm mt-1">All forms protected against cross-site request forgery</div></div></div>
+        <div class="security-check"><i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1" style="font-size:16px"></i><div><div style="font-size:13px;font-weight:600;color:#065f46">Brute-force lockout</div><div class="text-muted-sm mt-1">Login locked after 5 failed attempts for 5 minutes</div></div></div>
+        <div class="security-check"><i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1" style="font-size:16px"></i><div><div style="font-size:13px;font-weight:600;color:#065f46">Secure session cookies</div><div class="text-muted-sm mt-1">HttpOnly cookies — cannot be accessed by JavaScript</div></div></div>
+        <div class="security-check"><i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1" style="font-size:16px"></i><div><div style="font-size:13px;font-weight:600;color:#065f46">Input sanitisation</div><div class="text-muted-sm mt-1">All inputs sanitised to prevent XSS and SQL injection</div></div></div>
+        <div class="security-check"><i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1" style="font-size:16px"></i><div><div style="font-size:13px;font-weight:600;color:#065f46">Data isolation</div><div class="text-muted-sm mt-1">All queries scoped to your user ID — no cross-user data leaks</div></div></div>
+        <div class="security-check mb-0"><i class="bi bi-check-circle-fill text-success flex-shrink-0 mt-1" style="font-size:16px"></i><div><div style="font-size:13px;font-weight:600;color:#065f46">Security headers</div><div class="text-muted-sm mt-1">X-Frame-Options · CSP · X-Content-Type-Options · Referrer-Policy</div></div></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ACTIVITY -->
+    {% if active_tab == 'activity' %}
+    <div class="card p-4 p-sm-5" style="animation:slideUp .3s ease">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div style="width:40px;height:40px;background:#ede9fe;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#7c3aed;font-size:18px;flex-shrink:0"><i class="bi bi-clock-history"></i></div>
+        <div><h2 style="font-size:15px;font-weight:700;color:#111827;margin:0">Login activity</h2><div class="text-muted-sm">Recent sign-in events for your account</div></div>
+      </div>
+      {% if activity %}
+      <div class="d-flex flex-column gap-3">
+        {% for event in activity %}
+        <div class="d-flex align-items-center gap-3 p-3 rounded-3 flex-wrap" style="background:{% if event.ok %}#f0fdf4;border:1px solid #a7f3d0{% else %}#fef2f2;border:1px solid #fecaca{% endif %}">
+          <div style="width:36px;height:36px;border-radius:10px;background:{% if event.ok %}#d1fae5{% else %}#fee2e2{% endif %};display:flex;align-items:center;justify-content:center;flex-shrink:0">
+            <i class="bi bi-{% if event.ok %}box-arrow-in-right text-success{% else %}exclamation-triangle-fill text-danger{% endif %}"></i>
+          </div>
+          <div class="flex-grow-1">
+            <div style="font-size:13px;font-weight:600;color:{% if event.ok %}#065f46{% else %}#991b1b{% endif %}">{% if event.ok %}Successful login{% else %}Failed attempt{% endif %}</div>
+            <div class="text-muted-sm mt-0.5" style="word-break:break-all">{{ event.ua|truncatechars:55 }}</div>
+          </div>
+          <div class="text-end">
+            <div style="font-size:12px;font-weight:600;color:#374151">{{ event.ip }}</div>
+            <div class="text-muted-sm">{{ event.ts }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="text-muted-sm mt-3"><i class="bi bi-info-circle me-1"></i>Showing last {{ activity|length }} event(s). Retained for 7 days.</div>
+      {% else %}
+      <div class="empty-state py-4"><div class="empty-state-icon">🔒</div><div style="font-size:14px;font-weight:600;color:#374151">No activity recorded yet</div><div class="text-muted-sm mt-1">Login events appear here after your next sign-in</div></div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- DANGER ZONE -->
+    {% if active_tab == 'danger' %}
+    <div class="card p-4 p-sm-5" style="animation:slideUp .3s ease;border-color:#fecaca">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div style="width:40px;height:40px;background:#fee2e2;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#dc2626;font-size:18px;flex-shrink:0"><i class="bi bi-exclamation-triangle-fill"></i></div>
+        <div><h2 style="font-size:15px;font-weight:700;color:#991b1b;margin:0">Danger zone</h2><div class="text-muted-sm">Irreversible actions — proceed with caution</div></div>
+      </div>
+      <div class="d-flex flex-column gap-3">
+        <div style="border:1.5px solid #fecaca;border-radius:14px;padding:18px">
+          <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+            <div><div style="font-size:14px;font-weight:700;color:#111827">Sign out of all devices</div><div class="text-muted-sm mt-1">Ends all active sessions</div></div>
+            <a href="/logout/" class="btn-danger flex-shrink-0"><i class="bi bi-box-arrow-right"></i> Sign out all</a>
+          </div>
+        </div>
+        <div style="border:1.5px solid #fecaca;border-radius:14px;padding:18px">
+          <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+            <div><div style="font-size:14px;font-weight:700;color:#991b1b">Delete account permanently</div><div class="text-muted-sm mt-1">Removes all your data. <strong>Cannot be undone.</strong></div></div>
+            <button type="button" class="btn-danger flex-shrink-0" data-bs-toggle="modal" data-bs-target="#deleteModal"><i class="bi bi-trash"></i> Delete account</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Delete modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border:1.5px solid #fecaca">
+      <div class="modal-header" style="background:#fef2f2">
+        <h5 class="modal-title" style="color:#991b1b"><i class="bi bi-exclamation-triangle-fill me-2"></i>Delete account</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px;color:#374151">This will <strong>permanently delete</strong> all your data including clients, projects, tasks, invoices and Workpad entries.</p>
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:12px;margin-top:14px">
+          <label class="form-label-custom" style="color:#991b1b">Type DELETE to confirm</label>
+          <input id="deleteConfirmInput" class="form-control-custom" placeholder="Type DELETE here" oninput="checkDelete(this.value)">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button id="confirmDeleteBtn" class="btn-danger" style="opacity:.4;cursor:not-allowed;padding:8px 16px;border-radius:9px;font-size:13px" disabled><i class="bi bi-trash"></i> Delete everything</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function togglePw(inputId,iconId){const i=document.getElementById(inputId),ic=document.getElementById(iconId);i.type=i.type==='password'?'text':'password';ic.className=i.type==='password'?'bi bi-eye':'bi bi-eye-slash';}
+function checkStrength(pw){
+  const bar=document.getElementById('strengthBar'),fill=document.getElementById('strengthFill'),txt=document.getElementById('strengthText');
+  bar.style.display='block';
+  let s=0;if(pw.length>=8)s++;if(/[A-Z]/.test(pw))s++;if(/[0-9]/.test(pw))s++;if(/[^A-Za-z0-9]/.test(pw))s++;
+  const lvls=[{w:'25%',c:'#ef4444',l:'Weak'},{w:'50%',c:'#f59e0b',l:'Fair'},{w:'75%',c:'#3b82f6',l:'Good'},{w:'100%',c:'#10b981',l:'Strong ✓'}];
+  const lvl=lvls[Math.max(0,s-1)]||lvls[0];
+  fill.style.width=lvl.w;fill.style.background=lvl.c;txt.textContent=lvl.l;txt.style.color=lvl.c;
+}
+function checkMatch(){const np=document.getElementById('new_pw').value,cp=document.getElementById('conf_pw').value,msg=document.getElementById('matchMsg');if(!cp){msg.textContent='';return;}if(np===cp){msg.textContent='✓ Passwords match';msg.style.color='#10b981';}else{msg.textContent='✗ Do not match';msg.style.color='#ef4444';}}
+function checkDelete(v){const btn=document.getElementById('confirmDeleteBtn');btn.disabled=v!=='DELETE';btn.style.opacity=v==='DELETE'?'1':'.4';btn.style.cursor=v==='DELETE'?'pointer':'not-allowed';}
+</script>
+{% endblock %}

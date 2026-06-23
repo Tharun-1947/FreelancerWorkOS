@@ -1,0 +1,99 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+{% block title %}Tasks{% endblock %}
+{% block topbar_title %}Tasks{% endblock %}
+{% block topbar_sub %}{{ tasks|length }} tasks{% endblock %}
+{% block topbar_actions %}
+<button type="button" class="btn-primary-custom btn-sm-custom" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+  <i class="bi bi-plus-lg"></i> <span class="topbar-label">Add task</span>
+</button>
+{% endblock %}
+{% block extra_head %}
+<style>
+.filter-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;-webkit-overflow-scrolling:touch}
+.filter-scroll::-webkit-scrollbar{height:2px}
+.task-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #f3f4f6;transition:background .15s}
+.task-row:last-child{border-bottom:none}
+.task-row:hover{background:#fafafa}
+.task-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:480px){
+  .task-row{gap:8px;padding:10px 12px}
+  .task-meta-badges{display:none}
+  .task-delete-btn{margin-left:auto}
+}
+</style>
+{% endblock %}
+{% block content %}
+<div class="filter-scroll">
+  {% for s in task_statuses %}
+  <a href="/tasks/?status={{ s }}" class="filter-btn {% if status_filter == s %}active{% endif %}">
+    {% if s == 'in_progress' %}In Progress{% elif s == 'all' %}All{% else %}{{ s|title }}{% endif %}
+  </a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  {% if tasks %}
+  {% for t in tasks %}
+  <div class="task-row">
+    <a href="/tasks/{{ t.pk }}/toggle/" class="text-decoration-none flex-shrink-0">
+      {% if t.status == 'done' %}
+        <i class="bi bi-check-circle-fill text-success" style="font-size:18px"></i>
+      {% elif t.status == 'in_progress' %}
+        <i class="bi bi-record-circle-fill" style="font-size:18px;color:#6366f1"></i>
+      {% else %}
+        <i class="bi bi-circle text-secondary" style="font-size:18px"></i>
+      {% endif %}
+    </a>
+    <div class="flex-grow-1" style="min-width:0">
+      <div class="task-title" style="color:{% if t.status == 'done' %}#9ca3af{% else %}#111827{% endif %};{% if t.status == 'done' %}text-decoration:line-through{% endif %}">{{ t.title }}</div>
+      <div class="text-muted-sm mt-0.5" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+        {% if t.project %}{{ t.project.name }}{% elif t.client %}{{ t.client.name }}{% else %}No project{% endif %}
+        {% if t.due_date %} · Due {{ t.due_date|date:"M j" }}{% endif %}
+      </div>
+    </div>
+    <div class="task-meta-badges d-flex align-items-center gap-2 flex-shrink-0">
+      <span class="badge-status badge-{{ t.priority }}">{{ t.get_priority_display }}</span>
+      <span class="badge-status badge-{{ t.status }}">{{ t.get_status_display }}</span>
+    </div>
+    <a href="/tasks/{{ t.pk }}/delete/" onclick="return confirm('Delete this task?')"
+       class="btn-danger task-delete-btn p-1 flex-shrink-0" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center">
+      <i class="bi bi-trash" style="font-size:11px"></i>
+    </a>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon">✅</div>
+    <div style="font-size:15px;font-weight:700;color:#374151">No tasks here</div>
+    <div class="text-muted-sm mt-1 mb-4">Add a task to start tracking work</div>
+    <button type="button" class="btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+      <i class="bi bi-plus-lg"></i> Add task
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ADD TASK MODAL -->
+<div class="modal fade" id="addTaskModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title"><i class="bi bi-check2-square me-2 text-success"></i>Add task</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <form method="post" action="/tasks/add/" id="addTaskForm">{% csrf_token %}
+          <input type="hidden" name="next" value="/tasks/">
+          <div class="row g-3">
+            <div class="col-12"><label class="form-label-custom">Title *</label><input name="title" class="form-control-custom" placeholder="e.g. Write API documentation" required></div>
+            <div class="col-12"><label class="form-label-custom">Project</label><select name="project_id" class="form-control-custom"><option value="">None</option>{% for p in projects %}<option value="{{ p.pk }}">{{ p.name }} – {{ p.client.name }}</option>{% endfor %}</select></div>
+            <div class="col-6"><label class="form-label-custom">Priority</label><select name="priority" class="form-control-custom"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></div>
+            <div class="col-6"><label class="form-label-custom">Status</label><select name="status" class="form-control-custom"><option value="pending">Pending</option><option value="in_progress">In Progress</option><option value="done">Done</option></select></div>
+            <div class="col-12"><label class="form-label-custom">Due date</label><input name="due_date" type="date" class="form-control-custom"></div>
+            <div class="col-12"><label class="form-label-custom">Description</label><textarea name="description" class="form-control-custom" rows="2" placeholder="Optional details..."></textarea></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button><button type="submit" form="addTaskForm" class="btn-primary-custom"><i class="bi bi-check-lg"></i> Add task</button></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

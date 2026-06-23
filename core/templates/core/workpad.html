@@ -1,0 +1,152 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+{% block title %}Workpad{% endblock %}
+{% block topbar_title %}Workpad{% endblock %}
+{% block topbar_sub %}Notes, plans, ideas & schedule{% endblock %}
+{% block topbar_actions %}
+<button type="button" class="btn-primary-custom btn-sm-custom" data-bs-toggle="modal" data-bs-target="#addEntryModal">
+  <i class="bi bi-plus-lg"></i> <span class="topbar-label">New entry</span>
+</button>
+{% endblock %}
+{% block extra_head %}
+<style>
+.wp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.wp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:1024px){.wp-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.wp-stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.wp-grid{grid-template-columns:1fr}.wp-stats{grid-template-columns:1fr 1fr}}
+@media(max-width:400px){.wp-stats{grid-template-columns:1fr}}
+.filter-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;-webkit-overflow-scrolling:touch}
+.filter-scroll::-webkit-scrollbar{height:2px}
+.search-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+</style>
+{% endblock %}
+{% block content %}
+<div class="wp-stats">
+  <div class="stat-card green animate-delay-1"><div class="stat-icon green"><i class="bi bi-journal-bookmark-fill"></i></div><div class="stat-val">{{ total_count }}</div><div class="stat-label">Total entries</div></div>
+  <div class="stat-card blue animate-delay-2"><div class="stat-icon blue"><i class="bi bi-pin-angle-fill"></i></div><div class="stat-val">{{ pinned_count }}</div><div class="stat-label">Pinned</div></div>
+  <div class="stat-card amber animate-delay-3"><div class="stat-icon amber"><i class="bi bi-calendar-check-fill"></i></div><div class="stat-val">{{ scheduled_today|length }}</div><div class="stat-label">Due today</div></div>
+  <div class="stat-card green animate-delay-4"><div class="stat-icon green"><i class="bi bi-arrow-right-circle-fill"></i></div><div class="stat-val">{{ upcoming|length }}</div><div class="stat-label">Upcoming</div></div>
+</div>
+
+{% if scheduled_today %}
+<div style="background:linear-gradient(135deg,#065f46,#047857);color:#fff;border-radius:14px;padding:16px 18px;margin-bottom:18px">
+  <div class="d-flex align-items-center gap-2 mb-3"><i class="bi bi-calendar-check-fill"></i><span style="font-size:13px;font-weight:700">Scheduled for Today</span><span style="background:rgba(255,255,255,.2);border-radius:20px;padding:1px 8px;font-size:10px;font-weight:700">{{ scheduled_today|length }}</span></div>
+  <div class="d-flex flex-wrap gap-2">
+    {% for e in scheduled_today %}
+    <a href="/workpad/{{ e.pk }}/" style="text-decoration:none">
+      <div style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:7px 14px;display:flex;align-items:center;gap:8px;transition:all .2s" onmouseover="this.style.background='rgba(255,255,255,.22)'" onmouseout="this.style.background='rgba(255,255,255,.12)'">
+        <span style="font-size:15px">{% if e.entry_type == 'meeting' %}🤝{% elif e.entry_type == 'plan' %}📋{% elif e.entry_type == 'idea' %}💡{% elif e.entry_type == 'checklist' %}✅{% else %}📝{% endif %}</span>
+        <span style="font-size:12px;font-weight:600;color:#fff">{{ e.title|truncatechars:25 }}</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="search-row">
+  <form method="get" action="/workpad/" class="d-flex align-items-center gap-2 flex-wrap">
+    <div style="position:relative;min-width:180px;flex:1;max-width:280px">
+      <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#9ca3af;font-size:13px"></i>
+      <input name="q" value="{{ q }}" class="form-control-custom" placeholder="Search entries..." style="padding-left:32px">
+    </div>
+    <input type="hidden" name="type" value="{{ entry_type }}">
+    <button type="submit" class="btn-ghost btn-sm-custom">Search</button>
+  </form>
+</div>
+<div class="filter-scroll">
+  <a href="/workpad/?type=all" class="filter-btn {% if entry_type == 'all' %}active{% endif %}">All</a>
+  <a href="/workpad/?type=note" class="filter-btn {% if entry_type == 'note' %}active{% endif %}">📝 Notes</a>
+  <a href="/workpad/?type=plan" class="filter-btn {% if entry_type == 'plan' %}active{% endif %}">📋 Plans</a>
+  <a href="/workpad/?type=meeting" class="filter-btn {% if entry_type == 'meeting' %}active{% endif %}">🤝 Meetings</a>
+  <a href="/workpad/?type=idea" class="filter-btn {% if entry_type == 'idea' %}active{% endif %}">💡 Ideas</a>
+  <a href="/workpad/?type=checklist" class="filter-btn {% if entry_type == 'checklist' %}active{% endif %}">✅ Checklists</a>
+</div>
+
+{% if entries %}
+<div class="wp-grid">
+  {% for e in entries %}
+  <div class="wp-card wp-color-{{ e.color }}" style="animation:slideUp {{ forloop.counter0|add:1 }}00ms ease both">
+    <button class="pin-btn" onclick="togglePin({{ e.pk }},this)" title="{% if e.is_pinned %}Unpin{% else %}Pin{% endif %}">{% if e.is_pinned %}📌{% else %}📍{% endif %}</button>
+    <a href="/workpad/{{ e.pk }}/" style="text-decoration:none;color:inherit;display:block">
+      <div class="d-flex align-items-start gap-2 mb-2 pe-5">
+        <span style="font-size:20px;flex-shrink:0">{% if e.entry_type == 'meeting' %}🤝{% elif e.entry_type == 'plan' %}📋{% elif e.entry_type == 'idea' %}💡{% elif e.entry_type == 'checklist' %}✅{% else %}📝{% endif %}</span>
+        <div style="min-width:0">
+          <div style="font-size:13px;font-weight:700;color:{% if e.is_done %}#9ca3af{% else %}#111827{% endif %};{% if e.is_done %}text-decoration:line-through{% endif %};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ e.title }}</div>
+          <div class="d-flex flex-wrap gap-1 mt-1">
+            <span class="badge-status badge-{{ e.entry_type }}">{{ e.get_entry_type_display }}</span>
+            <span class="badge-status badge-{{ e.priority }}">{{ e.get_priority_display }}</span>
+          </div>
+        </div>
+      </div>
+      {% if e.content %}<div style="font-size:12px;color:#6b7280;line-height:1.5;margin-bottom:10px">{{ e.content|truncatechars:100 }}</div>{% endif %}
+      {% if e.scheduled_date %}<div style="font-size:11px;background:rgba(0,0,0,.06);border-radius:6px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px;margin-bottom:8px"><i class="bi bi-calendar2"></i>{{ e.scheduled_date|date:"M j, Y" }}</div>{% endif %}
+      {% if e.project %}<div class="text-muted-sm mb-1"><i class="bi bi-folder2 me-1"></i>{{ e.project.name }}</div>{% endif %}
+      {% if e.tag_list %}<div class="d-flex flex-wrap gap-1 mt-2">{% for tag in e.tag_list|slice:":3" %}<span class="tag-chip">{{ tag }}</span>{% endfor %}</div>{% endif %}
+    </a>
+    <div class="d-flex align-items-center justify-content-between mt-3 pt-2" style="border-top:1px solid rgba(0,0,0,.06)">
+      <span class="text-muted-sm">{{ e.updated_at|date:"M j" }}</span>
+      <div class="d-flex gap-1">
+        <button onclick="toggleDone({{ e.pk }},this)" class="btn-ghost btn-sm-custom p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center">
+          {% if e.is_done %}<i class="bi bi-check-circle-fill text-success" style="font-size:13px"></i>{% else %}<i class="bi bi-circle text-secondary" style="font-size:13px"></i>{% endif %}
+        </button>
+        <a href="/workpad/{{ e.pk }}/edit/" class="btn-ghost btn-sm-custom p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center"><i class="bi bi-pencil" style="font-size:11px"></i></a>
+        <a href="/workpad/{{ e.pk }}/delete/" onclick="return confirm('Delete this entry?')" class="btn-danger p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center"><i class="bi bi-trash" style="font-size:11px"></i></a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="empty-state"><div class="empty-state-icon">📝</div><div style="font-size:15px;font-weight:700;color:#374151">Your Workpad is empty</div><div class="text-muted-sm mt-1 mb-4">Capture ideas, meeting notes, project plans and schedules</div><button type="button" class="btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addEntryModal"><i class="bi bi-plus-lg"></i> Create first entry</button></div></div>
+{% endif %}
+
+<!-- ADD ENTRY MODAL -->
+<div class="modal fade" id="addEntryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title"><i class="bi bi-journal-plus me-2 text-success"></i>New Workpad Entry</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <form method="post" action="/workpad/add/" id="addEntryForm">{% csrf_token %}
+          <div class="row g-3">
+            <div class="col-12"><label class="form-label-custom">Title *</label><input name="title" class="form-control-custom" placeholder="e.g. Meeting notes with client" required></div>
+            <div class="col-6"><label class="form-label-custom">Type</label>
+              <select name="entry_type" class="form-control-custom">
+                <option value="note">📝 Note</option><option value="plan">📋 Project Plan</option>
+                <option value="meeting">🤝 Meeting Log</option><option value="idea">💡 Idea</option><option value="checklist">✅ Checklist</option>
+              </select>
+            </div>
+            <div class="col-6"><label class="form-label-custom">Priority</label>
+              <select name="priority" class="form-control-custom"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select>
+            </div>
+            <div class="col-12"><label class="form-label-custom">Content</label><textarea name="content" class="form-control-custom" rows="4" placeholder="Write your notes, action items, ideas..."></textarea></div>
+            <div class="col-6"><label class="form-label-custom">Schedule date</label><input name="scheduled_date" type="date" class="form-control-custom"></div>
+            <div class="col-6"><label class="form-label-custom">Color</label>
+              <select name="color" class="form-control-custom">
+                <option value="green">🟢 Green</option><option value="blue">🔵 Blue</option><option value="amber">🟡 Amber</option>
+                <option value="red">🔴 Red</option><option value="purple">🟣 Purple</option><option value="pink">🩷 Pink</option>
+              </select>
+            </div>
+            <div class="col-6"><label class="form-label-custom">Project</label>
+              <select name="project_id" class="form-control-custom"><option value="">None</option>{% for p in projects %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select>
+            </div>
+            <div class="col-6"><label class="form-label-custom">Client</label>
+              <select name="client_id" class="form-control-custom"><option value="">None</option>{% for c in clients %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select>
+            </div>
+            <div class="col-12"><label class="form-label-custom">Tags <span style="font-weight:400;font-size:10px">(comma separated)</span></label><input name="tags" class="form-control-custom" placeholder="design, client, urgent"></div>
+            <div class="col-12"><label class="d-flex align-items-center gap-2" style="cursor:pointer"><input type="checkbox" name="is_pinned" style="width:16px;height:16px"><span style="font-size:13px;font-weight:500;color:#374151">📌 Pin to dashboard</span></label></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button><button type="submit" form="addEntryForm" class="btn-primary-custom"><i class="bi bi-check-lg"></i> Create entry</button></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function togglePin(id,btn){fetch('/workpad/'+id+'/toggle-pin/',{method:'POST',headers:{'X-CSRFToken':csrfToken}}).then(r=>r.json()).then(d=>{btn.textContent=d.pinned?'📌':'📍';btn.title=d.pinned?'Unpin':'Pin';showToast(d.pinned?'📌 Entry pinned':'📍 Entry unpinned');});}
+function toggleDone(id,btn){fetch('/workpad/'+id+'/toggle-done/',{method:'POST',headers:{'X-CSRFToken':csrfToken}}).then(r=>r.json()).then(d=>{const icon=btn.querySelector('i');if(icon){icon.className=d.done?'bi bi-check-circle-fill text-success':'bi bi-circle text-secondary';icon.style.fontSize='13px';}showToast(d.done?'✓ Marked done':'Marked pending');});}
+</script>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+{% block title %}{% if invoice %}Edit Invoice{% else %}New Invoice{% endif %}{% endblock %}
+{% block topbar_title %}Invoices{% endblock %}
+{% block topbar_sub %}{% if invoice %}Edit {{ invoice.invoice_number }}{% else %}Create new invoice{% endif %}{% endblock %}
+{% block content %}
+<div style="max-width:720px">
+<div class="card p-5">
+  <form method="post" action="{% if invoice %}/invoices/{{ invoice.pk }}/edit/{% else %}/invoices/add/{% endif %}" id="invoiceForm">{% csrf_token %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-5"><label class="form-label-custom">Client *</label><select name="client_id" class="form-control-custom" required><option value="">Select client</option>{% for c in clients %}<option value="{{ c.pk }}" {% if invoice and invoice.client_id == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label-custom">Status</label><select name="status" class="form-control-custom"><option value="draft" {% if not invoice or invoice.status == 'draft' %}selected{% endif %}>Draft</option><option value="sent" {% if invoice and invoice.status == 'sent' %}selected{% endif %}>Sent</option><option value="paid" {% if invoice and invoice.status == 'paid' %}selected{% endif %}>Paid</option><option value="overdue" {% if invoice and invoice.status == 'overdue' %}selected{% endif %}>Overdue</option></select></div>
+      <div class="col-md-3"><label class="form-label-custom">Due date</label><input name="due_date" type="date" class="form-control-custom" value="{{ invoice.due_date|date:'Y-m-d'|default:'' }}"></div>
+    </div>
+    <!-- Line items -->
+    <div class="mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-2"><label class="form-label-custom mb-0">Line items</label><button type="button" onclick="addItem()" class="btn-ghost btn-sm-custom"><i class="bi bi-plus-lg"></i> Add item</button></div>
+      <div style="background:#f9fafb;border-radius:12px;overflow:hidden">
+        <div class="row g-0 px-3 py-2" style="background:#f3f4f6"><div class="col-6 form-label-custom mb-0">Description</div><div class="col-2 form-label-custom mb-0 text-center">Qty</div><div class="col-2 form-label-custom mb-0 text-center">Rate ₹</div><div class="col-1 form-label-custom mb-0 text-center">Amt</div><div class="col-1"></div></div>
+        <div id="itemsContainer">
+          {% if invoice and invoice.items.all %}
+            {% for item in invoice.items.all %}
+            <div class="item-row row g-0 px-3 py-2 align-items-center" style="border-top:1px solid #e5e7eb">
+              <div class="col-6 pe-2"><input name="item_description" class="form-control-custom" value="{{ item.description }}" placeholder="Service description" required></div>
+              <div class="col-2 px-1"><input name="item_quantity" type="number" step="0.5" min="0" class="form-control-custom text-center qty" value="{{ item.quantity }}" onchange="calcRow(this)"></div>
+              <div class="col-2 px-1"><input name="item_rate" type="number" step="0.01" min="0" class="form-control-custom text-center rate" value="{{ item.rate }}" onchange="calcRow(this)"></div>
+              <div class="col-1 px-1 text-center amount" style="font-size:12px;font-weight:600;color:#111827">{{ item.amount|floatformat:0 }}</div>
+              <div class="col-1 text-center"><button type="button" onclick="this.closest('.item-row').remove();calcTotal()" class="btn-danger p-1" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center"><i class="bi bi-x" style="font-size:13px"></i></button></div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="item-row row g-0 px-3 py-2 align-items-center" style="border-top:1px solid #e5e7eb">
+              <div class="col-6 pe-2"><input name="item_description" class="form-control-custom" placeholder="Service description" required></div>
+              <div class="col-2 px-1"><input name="item_quantity" type="number" step="0.5" min="0" class="form-control-custom text-center qty" value="1" onchange="calcRow(this)"></div>
+              <div class="col-2 px-1"><input name="item_rate" type="number" step="0.01" min="0" class="form-control-custom text-center rate" value="0" onchange="calcRow(this)"></div>
+              <div class="col-1 px-1 text-center amount" style="font-size:12px;font-weight:600;color:#111827">0</div>
+              <div class="col-1 text-center"><button type="button" onclick="this.closest('.item-row').remove();calcTotal()" class="btn-danger p-1" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center"><i class="bi bi-x" style="font-size:13px"></i></button></div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="d-flex justify-content-end mb-4">
+      <div style="background:#f9fafb;border-radius:12px;padding:16px;width:260px">
+        <div class="d-flex justify-content-between mb-2 text-muted-sm"><span>Subtotal</span><span id="subtotalDisplay">₹0</span></div>
+        <div class="d-flex align-items-center gap-2 mb-2"><span class="text-muted-sm">Tax %</span><input name="tax_rate" type="number" min="0" max="100" step="0.5" class="form-control-custom text-center" style="width:64px;padding:4px 8px;font-size:12px" value="{{ invoice.tax_rate|default:'0' }}" id="taxRate" oninput="calcTotal()"><span class="text-muted-sm ms-auto" id="taxDisplay">₹0</span></div>
+        <div class="d-flex justify-content-between" style="border-top:1px solid #e5e7eb;padding-top:10px"><span style="font-size:13px;font-weight:700;color:#111827">Total</span><span style="font-size:14px;font-weight:800;color:#10b981" id="totalDisplay">₹0</span></div>
+      </div>
+    </div>
+    <div class="mb-4"><label class="form-label-custom">Notes</label><textarea name="notes" class="form-control-custom" rows="2" placeholder="Payment terms, bank details...">{{ invoice.notes|default:'' }}</textarea></div>
+    <div class="d-flex gap-2 justify-content-end"><a href="/invoices/" class="btn-ghost">Cancel</a><button type="submit" class="btn-primary-custom">{% if invoice %}Update invoice{% else %}Create invoice{% endif %}</button></div>
+  </form>
+</div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function addItem(){const c=document.getElementById('itemsContainer');const d=document.createElement('div');d.className='item-row row g-0 px-3 py-2 align-items-center';d.style.borderTop='1px solid #e5e7eb';d.innerHTML='<div class="col-6 pe-2"><input name="item_description" class="form-control-custom" placeholder="Service description" required></div><div class="col-2 px-1"><input name="item_quantity" type="number" step="0.5" min="0" class="form-control-custom text-center qty" value="1" onchange="calcRow(this)"></div><div class="col-2 px-1"><input name="item_rate" type="number" step="0.01" min="0" class="form-control-custom text-center rate" value="0" onchange="calcRow(this)"></div><div class="col-1 px-1 text-center amount" style="font-size:12px;font-weight:600;color:#111827">0</div><div class="col-1 text-center"><button type="button" onclick="this.closest(\'.item-row\').remove();calcTotal()" class="btn-danger p-1" style="width:24px;height:24px;display:flex;align-items:center;justify-content:center"><i class="bi bi-x" style="font-size:13px"></i></button></div>';c.appendChild(d);}
+function calcRow(el){const row=el.closest('.item-row');const qty=parseFloat(row.querySelector('.qty').value)||0;const rate=parseFloat(row.querySelector('.rate').value)||0;row.querySelector('.amount').textContent=Math.round(qty*rate);calcTotal();}
+function calcTotal(){let sub=0;document.querySelectorAll('.item-row').forEach(r=>{const q=parseFloat(r.querySelector('.qty')?.value||0);const rt=parseFloat(r.querySelector('.rate')?.value||0);sub+=q*rt;});const tax=(sub*(parseFloat(document.getElementById('taxRate').value)||0)/100);document.getElementById('subtotalDisplay').textContent='₹'+Math.round(sub).toLocaleString('en-IN');document.getElementById('taxDisplay').textContent='₹'+Math.round(tax).toLocaleString('en-IN');document.getElementById('totalDisplay').textContent='₹'+(Math.round(sub+tax)).toLocaleString('en-IN');}
+window.onload=calcTotal;document.getElementById('taxRate').addEventListener('input',calcTotal);
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+{% block title %}Edit Entry{% endblock %}
+{% block topbar_title %}Workpad{% endblock %}
+{% block topbar_sub %}Edit entry{% endblock %}
+{% block content %}
+<div style="max-width:640px">
+<div class="card p-5">
+  <h2 style="font-size:16px;font-weight:700;margin-bottom:20px">Edit entry</h2>
+  <form method="post" action="/workpad/{{ entry.pk }}/edit/">{% csrf_token %}
+    <div class="row g-3">
+      <div class="col-12"><label class="form-label-custom">Title *</label><input name="title" value="{{ entry.title }}" class="form-control-custom" required></div>
+      <div class="col-md-6"><label class="form-label-custom">Type</label><select name="entry_type" class="form-control-custom">{% for val,label in type_choices %}<option value="{{ val }}" {% if entry.entry_type == val %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label-custom">Priority</label><select name="priority" class="form-control-custom"><option value="medium" {% if entry.priority == 'medium' %}selected{% endif %}>Medium</option><option value="high" {% if entry.priority == 'high' %}selected{% endif %}>High</option><option value="low" {% if entry.priority == 'low' %}selected{% endif %}>Low</option></select></div>
+      <div class="col-12"><label class="form-label-custom">Content</label><textarea name="content" class="form-control-custom" rows="6">{{ entry.content }}</textarea></div>
+      <div class="col-md-6"><label class="form-label-custom">Schedule date</label><input name="scheduled_date" type="date" class="form-control-custom" value="{{ entry.scheduled_date|date:'Y-m-d' }}"></div>
+      <div class="col-md-6"><label class="form-label-custom">Color</label><select name="color" class="form-control-custom"><option value="green" {% if entry.color == "green" %}selected{% endif %}>🟢 Green</option>
+              <option value="blue" {% if entry.color == "blue" %}selected{% endif %}>🔵 Blue</option>
+              <option value="amber" {% if entry.color == "amber" %}selected{% endif %}>🟡 Amber</option>
+              <option value="red" {% if entry.color == "red" %}selected{% endif %}>🔴 Red</option>
+              <option value="purple" {% if entry.color == "purple" %}selected{% endif %}>🟣 Purple</option>
+              <option value="pink" {% if entry.color == "pink" %}selected{% endif %}>🩷 Pink</option></select></div>
+      <div class="col-md-6"><label class="form-label-custom">Project</label><select name="project_id" class="form-control-custom"><option value="">None</option>{% for p in projects %}<option value="{{ p.pk }}" {% if entry.project_id == p.pk %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label-custom">Client</label><select name="client_id" class="form-control-custom"><option value="">None</option>{% for c in clients %}<option value="{{ c.pk }}" {% if entry.client_id == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="col-12"><label class="form-label-custom">Tags</label><input name="tags" class="form-control-custom" value="{{ entry.tags }}" placeholder="design, client, urgent"></div>
+      <div class="col-12"><label class="d-flex align-items-center gap-2"><input type="checkbox" name="is_pinned" {% if entry.is_pinned %}checked{% endif %}><span style="font-size:13px;font-weight:500">📌 Pin this entry</span></label></div>
+      <div class="col-12 d-flex gap-2 justify-content-end pt-2"><a href="/workpad/{{ entry.pk }}/" class="btn-ghost">Cancel</a><button type="submit" class="btn-primary-custom">Save changes</button></div>
+    </div>
+  </form>
+</div>
+</div>
+{% endblock %}

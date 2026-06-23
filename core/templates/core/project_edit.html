@@ -1,0 +1,29 @@
+{% extends 'core/base.html' %}
+{% block title %}Edit Project{% endblock %}
+{% block topbar_title %}Projects{% endblock %}
+{% block topbar_sub %}Edit {{ project.name }}{% endblock %}
+{% block content %}
+<div style="max-width:600px">
+<div class="card p-5">
+  <form method="post" action="/projects/{{ project.pk }}/edit/">{% csrf_token %}
+    <div class="row g-3">
+      <div class="col-md-8"><label class="form-label-custom">Project name *</label><input name="name" value="{{ project.name }}" class="form-control-custom" required></div>
+      <div class="col-md-4"><label class="form-label-custom">Client *</label><select name="client_id" class="form-control-custom" required><option value="">Select</option>{% for c in clients %}<option value="{{ c.pk }}" {% if project.client_id == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="col-12"><label class="form-label-custom">Description</label><textarea name="description" class="form-control-custom" rows="2">{{ project.description }}</textarea></div>
+      <div class="col-md-4"><label class="form-label-custom">Status</label><select name="status" class="form-control-custom">{% for val,label in project.STATUS_CHOICES %}<option value="{{ val }}" {% if project.status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label-custom">Budget (₹)</label><input name="budget" type="number" class="form-control-custom" value="{{ project.budget }}"></div>
+      <div class="col-md-4"><label class="form-label-custom">Est. hours</label><input name="estimated_hours" type="number" step="0.5" class="form-control-custom" value="{{ project.estimated_hours }}"></div>
+      <div class="col-12"><label class="form-label-custom">Due date</label><input name="due_date" type="date" class="form-control-custom" value="{{ project.due_date|date:'Y-m-d'|default:'' }}"></div>
+      <div class="col-12">
+        <div class="d-flex align-items-center justify-content-between mb-2"><label class="form-label-custom mb-0">Milestones</label><button type="button" onclick="addM()" class="btn-ghost btn-sm-custom" style="font-size:11px"><i class="bi bi-plus-lg"></i> Add</button></div>
+        <div id="mlist">{% for m in project.milestones.all %}<div class="d-flex gap-2 mb-2 mrow"><input name="milestone_title" value="{{ m.title }}" class="form-control-custom flex-grow-1"><button type="button" onclick="this.closest('.mrow').remove()" class="btn-danger p-1" style="width:34px;flex-shrink:0"><i class="bi bi-x"></i></button></div>{% endfor %}</div>
+      </div>
+      <div class="col-12 d-flex gap-2 justify-content-end"><a href="/projects/" class="btn-ghost">Cancel</a><button type="submit" class="btn-primary-custom">Save changes</button></div>
+    </div>
+  </form>
+</div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>function addM(){const d=document.createElement('div');d.className='d-flex gap-2 mb-2 mrow';d.innerHTML='<input name="milestone_title" class="form-control-custom flex-grow-1" placeholder="Milestone"><button type="button" onclick="this.closest(\'.mrow\').remove()" class="btn-danger p-1" style="width:34px;flex-shrink:0"><i class="bi bi-x"></i></button>';document.getElementById('mlist').appendChild(d);}</script>
+{% endblock %}

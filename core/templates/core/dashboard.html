@@ -1,0 +1,252 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+{% block title %}Dashboard{% endblock %}
+{% block topbar_title %}Good day, {{ request.user.first_name }} 👋{% endblock %}
+{% block topbar_sub %}{% now "l, N j, Y" %} · {{ pending_tasks|length }} pending tasks{% endblock %}
+{% block topbar_actions %}
+<a href="/time/add/" class="btn-ghost btn-sm-custom d-none d-sm-flex"><i class="bi bi-clock"></i> <span class="topbar-label">Log time</span></a>
+<a href="/invoices/add/" class="btn-primary-custom btn-sm-custom"><i class="bi bi-plus-lg"></i> <span class="topbar-label">Invoice</span></a>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.dash-grid-main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.dash-grid-bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.dash-grid-wp{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:1024px){
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .dash-grid-main,.dash-grid-bottom,.dash-grid-wp{grid-template-columns:1fr}
+}
+@media(max-width:480px){.stats-grid{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card green animate-delay-1">
+    <div class="stat-icon green"><i class="bi bi-graph-up-arrow"></i></div>
+    <div class="stat-val">₹{{ monthly_earned|floatformat:0 }}</div>
+    <div class="stat-label">Earnings this month</div>
+    <div class="stat-change up">↑ From paid invoices</div>
+  </div>
+  <div class="stat-card blue animate-delay-2">
+    <div class="stat-icon blue"><i class="bi bi-clock-history"></i></div>
+    <div class="stat-val">{{ hours_week|floatformat:1 }}h</div>
+    <div class="stat-label">Hours this week</div>
+    <div class="stat-change neutral">Across all projects</div>
+  </div>
+  <div class="stat-card amber animate-delay-3">
+    <div class="stat-icon amber"><i class="bi bi-receipt"></i></div>
+    <div class="stat-val">₹{{ pending_total|floatformat:0 }}</div>
+    <div class="stat-label">Outstanding</div>
+    <div class="stat-change down">Awaiting payment</div>
+  </div>
+  <div class="stat-card green animate-delay-4">
+    <div class="stat-icon green"><i class="bi bi-people-fill"></i></div>
+    <div class="stat-val">{{ active_clients }}</div>
+    <div class="stat-label">Active clients</div>
+    <div class="stat-change up">Currently engaged</div>
+  </div>
+</div>
+
+<!-- Tasks + Invoices -->
+<div class="dash-grid-main">
+  <div class="card">
+    <div class="card-header-custom">
+      <span class="card-title-custom"><i class="bi bi-check2-square me-2 text-success"></i>Pending tasks</span>
+      <a href="/tasks/" style="font-size:11px;color:#10b981;text-decoration:none;font-weight:600">View all →</a>
+    </div>
+    <div class="p-3">
+      {% if pending_tasks %}
+        {% for task in pending_tasks %}
+        <div class="d-flex align-items-start gap-3 p-2 rounded-3 task-row" id="tw-{{ task.pk }}" style="transition:background .15s">
+          <button onclick="toggleTask({{ task.pk }},this)" class="btn p-0 border-0 mt-1 flex-shrink-0">
+            {% if task.status == 'done' %}<i class="bi bi-check-circle-fill text-success" style="font-size:16px"></i>
+            {% else %}<i class="bi bi-circle text-secondary" style="font-size:16px"></i>{% endif %}
+          </button>
+          <div class="flex-grow-1" style="min-width:0">
+            <div class="tt-{{ task.pk }}" style="font-size:13px;font-weight:600;color:{% if task.status == 'done' %}#9ca3af{% else %}#111827{% endif %};{% if task.status == 'done' %}text-decoration:line-through{% endif %};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ task.title }}</div>
+            <div class="text-muted-sm mt-1">{% if task.project %}{{ task.project.name }}{% elif task.client %}{{ task.client.name }}{% else %}No project{% endif %}{% if task.due_date %} · {{ task.due_date|date:"M j" }}{% endif %}</div>
+          </div>
+          <span class="badge-status badge-{{ task.priority }} flex-shrink-0">{{ task.get_priority_display }}</span>
+        </div>
+        {% if not forloop.last %}<hr class="divider">{% endif %}
+        {% endfor %}
+      {% else %}
+        <div class="empty-state py-4">
+          <div class="empty-state-icon">🎉</div>
+          <div style="font-size:13px;font-weight:600;color:#374151">All caught up!</div>
+          <div class="text-muted-sm mt-1">No pending tasks right now</div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header-custom">
+      <span class="card-title-custom"><i class="bi bi-receipt me-2 text-warning"></i>Pending invoices</span>
+      <a href="/invoices/add/" style="font-size:11px;color:#10b981;text-decoration:none;font-weight:600">Create →</a>
+    </div>
+    <div class="p-3">
+      {% if pending_invoices %}
+        {% for inv in pending_invoices %}
+        <a href="/invoices/{{ inv.pk }}/" style="text-decoration:none">
+        <div class="d-flex align-items-center gap-3 p-2 rounded-3 inv-row" style="transition:background .15s">
+          <div class="avatar avatar-{{ forloop.counter0 }}">{{ inv.client.name|slice:":2"|upper }}</div>
+          <div class="flex-grow-1" style="min-width:0">
+            <div style="font-size:13px;font-weight:600;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ inv.client.name }}</div>
+            <div class="text-muted-sm">{{ inv.invoice_number }}{% if inv.due_date %} · Due {{ inv.due_date|date:"M j" }}{% endif %}</div>
+          </div>
+          <div class="text-end flex-shrink-0">
+            <div style="font-size:13px;font-weight:700;color:#111827">₹{{ inv.total|floatformat:0 }}</div>
+            <span class="badge-status badge-{{ inv.status }}">{{ inv.get_status_display }}</span>
+          </div>
+        </div>
+        </a>
+        {% if not forloop.last %}<hr class="divider">{% endif %}
+        {% endfor %}
+      {% else %}
+        <div class="empty-state py-4">
+          <div class="empty-state-icon">✅</div>
+          <div style="font-size:13px;font-weight:600;color:#374151">No pending invoices</div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Chart + Alerts -->
+<div class="dash-grid-bottom">
+  <div class="card">
+    <div class="card-header-custom">
+      <span class="card-title-custom"><i class="bi bi-bar-chart-fill me-2 text-success"></i>Monthly earnings</span>
+      <span class="text-muted-sm">Last 6 months</span>
+    </div>
+    <div class="p-4" style="min-height:200px"><canvas id="earningsChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header-custom">
+      <span class="card-title-custom"><i class="bi bi-lightning-charge-fill me-1 text-warning"></i>Smart alerts</span>
+      <span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;border:1px solid #fde68a">{{ alerts|length }}</span>
+    </div>
+    <div class="p-3 d-flex flex-column gap-2">
+      {% for a in alerts %}
+      <div class="alert-ai {{ a.type }}">
+        <i class="bi bi-{% if a.type == 'warning' %}exclamation-triangle-fill{% elif a.type == 'danger' %}exclamation-circle-fill{% else %}info-circle-fill{% endif %} flex-shrink-0 mt-1"></i>
+        <div><div style="font-weight:700;font-size:12px;margin-bottom:2px">{{ a.title }}</div><div style="font-size:11px;line-height:1.4">{{ a.msg }}</div></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Workpad strips -->
+<div class="dash-grid-wp">
+  <div class="card">
+    <div class="card-header-custom">
+      <span class="card-title-custom"><i class="bi bi-calendar-check-fill me-2 text-primary"></i>Today's schedule</span>
+      <a href="/workpad/" style="font-size:11px;color:#10b981;text-decoration:none;font-weight:600">Workpad →</a>
+    </div>
+    <div class="p-3">
+      {% if todays_schedule %}
+        {% for e in todays_schedule %}
+        <a href="/workpad/{{ e.pk }}/" style="text-decoration:none">
+        <div class="d-flex align-items-center gap-3 p-2 rounded-3" style="transition:background .15s" onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background='transparent'">
+          <span style="font-size:18px;flex-shrink:0">{% if e.entry_type == 'meeting' %}🤝{% elif e.entry_type == 'plan' %}📋{% elif e.entry_type == 'idea' %}💡{% elif e.entry_type == 'checklist' %}✅{% else %}📝{% endif %}</span>
+          <div class="flex-grow-1" style="min-width:0">
+            <div style="font-size:13px;font-weight:600;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ e.title }}</div>
+            <div class="text-muted-sm">{{ e.get_entry_type_display }}{% if e.project %} · {{ e.project.name }}{% endif %}</div>
+          </div>
+          <span class="badge-status badge-{{ e.priority }} flex-shrink-0">{{ e.get_priority_display }}</span>
+        </div>
+        </a>
+        {% if not forloop.last %}<hr class="divider">{% endif %}
+        {% endfor %}
+      {% else %}
+        <div class="empty-state py-4">
+          <div class="empty-state-icon">📅</div>
+          <div style="font-size:13px;font-weight:600;color:#374151">Nothing scheduled today</div>
+          <div class="text-muted-sm mt-1 mb-3">Plan your day in Workpad</div>
+          <a href="/workpad/" class="btn-primary-custom btn-sm-custom"><i class="bi bi-journal-plus"></i> Open Workpad</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header-custom">
+      <span class="card-title-custom"><i class="bi bi-pin-angle-fill me-2 text-danger"></i>Pinned notes</span>
+      <a href="/workpad/" style="font-size:11px;color:#10b981;text-decoration:none;font-weight:600">Add note →</a>
+    </div>
+    <div class="p-3">
+      {% if pinned_notes %}
+        {% for e in pinned_notes %}
+        <a href="/workpad/{{ e.pk }}/" style="text-decoration:none">
+        <div class="wp-card wp-color-{{ e.color }} mb-2" style="padding:12px;cursor:pointer">
+          <div class="d-flex gap-2 align-items-start">
+            <span style="font-size:16px;flex-shrink:0">{% if e.entry_type == 'meeting' %}🤝{% elif e.entry_type == 'plan' %}📋{% elif e.entry_type == 'idea' %}💡{% elif e.entry_type == 'checklist' %}✅{% else %}📝{% endif %}</span>
+            <div style="min-width:0">
+              <div style="font-size:13px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ e.title }}</div>
+              {% if e.content %}<div style="font-size:11px;color:#6b7280;margin-top:2px;line-height:1.4">{{ e.content|truncatechars:70 }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+        </a>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state py-4">
+          <div class="empty-state-icon">📌</div>
+          <div style="font-size:13px;font-weight:600;color:#374151">No pinned notes</div>
+          <div class="text-muted-sm mt-1">Pin important Workpad entries</div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chartData = {{ chart_data|safe }};
+const ctx = document.getElementById('earningsChart').getContext('2d');
+new Chart(ctx, {
+  type:'bar',
+  data:{
+    labels:chartData.map(d=>d.month),
+    datasets:[{
+      label:'Earnings (₹)',data:chartData.map(d=>d.amount),
+      backgroundColor:(c)=>{ const g=c.chart.ctx.createLinearGradient(0,0,0,180); g.addColorStop(0,'rgba(16,185,129,.6)'); g.addColorStop(1,'rgba(16,185,129,.05)'); return g; },
+      borderColor:'#10b981',borderWidth:2,borderRadius:8,borderSkipped:false
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'₹'+Number(c.raw).toLocaleString('en-IN')}}},
+    scales:{
+      y:{grid:{color:'#f3f4f6'},ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'k',font:{size:10}}},
+      x:{grid:{display:false},ticks:{font:{size:10}}}
+    }
+  }
+});
+
+function toggleTask(id,btn){
+  fetch('/api/tasks/'+id+'/toggle/',{method:'POST',headers:{'X-CSRFToken':csrfToken}})
+    .then(r=>r.json()).then(d=>{
+      const done=d.status==='done';
+      btn.innerHTML=done?'<i class="bi bi-check-circle-fill text-success" style="font-size:16px"></i>':'<i class="bi bi-circle text-secondary" style="font-size:16px"></i>';
+      const txt=document.querySelector('.tt-'+id);
+      if(txt){txt.style.textDecoration=done?'line-through':'none';txt.style.color=done?'#9ca3af':'#111827';}
+    });
+}
+document.querySelectorAll('.task-row').forEach(r=>{
+  r.addEventListener('mouseover',()=>r.style.background='#f9fafb');
+  r.addEventListener('mouseout',()=>r.style.background='transparent');
+});
+document.querySelectorAll('.inv-row').forEach(r=>{
+  r.addEventListener('mouseover',()=>r.style.background='#f9fafb');
+  r.addEventListener('mouseout',()=>r.style.background='transparent');
+});
+</script>
+{% endblock %}

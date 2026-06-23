@@ -1,0 +1,134 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+{% block title %}Projects{% endblock %}
+{% block topbar_title %}Projects{% endblock %}
+{% block topbar_sub %}{{ projects|length }} projects{% endblock %}
+{% block topbar_actions %}
+<button type="button" class="btn-primary-custom btn-sm-custom" data-bs-toggle="modal" data-bs-target="#addProjectModal">
+  <i class="bi bi-plus-lg"></i> <span class="topbar-label">New project</span>
+</button>
+{% endblock %}
+{% block extra_head %}
+<style>
+.projects-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+@media(max-width:900px){.projects-grid{grid-template-columns:1fr}}
+.filter-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:18px;-webkit-overflow-scrolling:touch}
+.filter-scroll::-webkit-scrollbar{height:2px}
+.proj-stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+</style>
+{% endblock %}
+{% block content %}
+<div class="filter-scroll">
+  {% for s in statuses %}
+  <a href="/projects/?status={{ s }}" class="filter-btn {% if status_filter == s %}active{% endif %}">{{ s|title }}</a>
+  {% endfor %}
+</div>
+
+{% if projects %}
+<div class="projects-grid">
+  {% for p in projects %}
+  <div class="card h-100" style="animation:slideUp {{ forloop.counter0|add:1 }}00ms ease both">
+    <div class="card-header-custom">
+      <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1">
+        <div class="avatar avatar-{{ forloop.counter0 }}" style="width:36px;height:36px;font-size:12px;font-weight:700;flex-shrink:0">{{ p.client.name|slice:":2"|upper }}</div>
+        <div style="min-width:0">
+          <div style="font-size:14px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.name }}</div>
+          <div class="text-muted-sm">{{ p.client.name }}</div>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+        <span class="badge-status badge-{{ p.status }}">{{ p.get_status_display }}</span>
+        <a href="/projects/{{ p.pk }}/edit/" class="btn-ghost btn-sm-custom p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center"><i class="bi bi-pencil" style="font-size:11px"></i></a>
+        <a href="/projects/{{ p.pk }}/delete/" onclick="return confirm('Delete this project?')" class="btn-danger p-1" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center"><i class="bi bi-trash" style="font-size:11px"></i></a>
+      </div>
+    </div>
+    <div class="p-4">
+      {% if p.description %}<p class="text-muted-sm mb-3" style="line-height:1.5">{{ p.description|truncatechars:90 }}</p>{% endif %}
+      <div class="proj-stats-row">
+        <div style="background:#f9fafb;border-radius:10px;padding:10px 8px;text-align:center">
+          <div style="font-size:13px;font-weight:800;color:#111827">₹{{ p.budget|floatformat:0 }}</div>
+          <div class="text-muted-sm" style="font-size:10px">Budget</div>
+        </div>
+        <div style="background:#f9fafb;border-radius:10px;padding:10px 8px;text-align:center">
+          <div style="font-size:13px;font-weight:800;color:#111827">{{ p.logged_hours|floatformat:1 }}h</div>
+          <div class="text-muted-sm" style="font-size:10px">Logged</div>
+        </div>
+        <div style="background:#f9fafb;border-radius:10px;padding:10px 8px;text-align:center">
+          <div style="font-size:12px;font-weight:700;color:#111827">{% if p.due_date %}{{ p.due_date|date:"M j" }}{% else %}—{% endif %}</div>
+          <div class="text-muted-sm" style="font-size:10px">Due</div>
+        </div>
+      </div>
+      {% if p.estimated_hours %}
+      <div class="mb-3">
+        <div class="d-flex justify-content-between mb-1">
+          <span class="text-muted-sm" style="font-size:10px">Progress</span>
+          <span class="text-muted-sm" style="font-size:10px;font-weight:600">{{ p.progress_pct }}%</span>
+        </div>
+        <div class="progress-custom">
+          <div class="progress-fill {% if p.progress_pct > 90 %}red{% elif p.progress_pct > 70 %}amber{% else %}green{% endif %}" style="width:{{ p.progress_pct }}%"></div>
+        </div>
+      </div>
+      {% endif %}
+      {% if p.milestones.all %}
+      <div>
+        <div class="text-muted-sm mb-2" style="font-size:11px">Milestones ({{ p.milestone_done_count }}/{{ p.milestones.count }})</div>
+        {% for m in p.milestones.all|slice:":4" %}
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <button onclick="toggleMilestone({{ p.pk }},{{ m.pk }},this)" class="btn p-0 border-0 flex-shrink-0">
+            {% if m.completed %}<i class="bi bi-check-circle-fill text-success" style="font-size:14px"></i>{% else %}<i class="bi bi-circle text-secondary" style="font-size:14px"></i>{% endif %}
+          </button>
+          <span style="font-size:12px;color:{% if m.completed %}#9ca3af{% else %}#374151{% endif %};{% if m.completed %}text-decoration:line-through{% endif %};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.title }}</span>
+        </div>
+        {% endfor %}
+        {% if p.milestones.count > 4 %}<div class="text-muted-sm ms-4" style="font-size:11px">+{{ p.milestones.count|add:"-4" }} more</div>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="empty-state"><div class="empty-state-icon">📁</div><div style="font-size:15px;font-weight:700;color:#374151">No projects yet</div><div class="text-muted-sm mt-1 mb-4">Create your first project to start tracking</div><button type="button" class="btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addProjectModal"><i class="bi bi-plus-lg"></i> New project</button></div></div>
+{% endif %}
+
+<!-- ADD PROJECT MODAL -->
+<div class="modal fade" id="addProjectModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title"><i class="bi bi-folder-plus me-2 text-success"></i>New project</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <form method="post" action="/projects/add/" id="addProjectForm">{% csrf_token %}
+          <div class="row g-3">
+            <div class="col-12 col-sm-8"><label class="form-label-custom">Project name *</label><input name="name" class="form-control-custom" placeholder="Website redesign" required></div>
+            <div class="col-12 col-sm-4"><label class="form-label-custom">Client *</label><select name="client_id" class="form-control-custom" required><option value="">Select</option>{% for c in clients %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></div>
+            <div class="col-12"><label class="form-label-custom">Description</label><textarea name="description" class="form-control-custom" rows="2" placeholder="What does this project involve?"></textarea></div>
+            <div class="col-6 col-sm-4"><label class="form-label-custom">Status</label><select name="status" class="form-control-custom"><option value="active">Active</option><option value="paused">Paused</option><option value="completed">Completed</option></select></div>
+            <div class="col-6 col-sm-4"><label class="form-label-custom">Budget (₹)</label><input name="budget" type="number" class="form-control-custom" placeholder="50000"></div>
+            <div class="col-6 col-sm-4"><label class="form-label-custom">Est. hours</label><input name="estimated_hours" type="number" step="0.5" class="form-control-custom" placeholder="40"></div>
+            <div class="col-12"><label class="form-label-custom">Due date</label><input name="due_date" type="date" class="form-control-custom"></div>
+            <div class="col-12">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <label class="form-label-custom mb-0">Milestones</label>
+                <button type="button" onclick="addMilestone()" class="btn-ghost btn-sm-custom" style="font-size:11px"><i class="bi bi-plus-lg"></i> Add</button>
+              </div>
+              <div id="milestoneList">
+                <div class="milestone-row d-flex gap-2 mb-2">
+                  <input name="milestone_title" class="form-control-custom flex-grow-1" placeholder="e.g. Design mockups">
+                  <button type="button" onclick="this.closest('.milestone-row').remove()" class="btn-danger p-1" style="width:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center"><i class="bi bi-x"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button><button type="submit" form="addProjectForm" class="btn-primary-custom"><i class="bi bi-check-lg"></i> Create project</button></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function addMilestone(){const d=document.createElement('div');d.className='milestone-row d-flex gap-2 mb-2';d.innerHTML='<input name="milestone_title" class="form-control-custom flex-grow-1" placeholder="Milestone"><button type="button" onclick="this.closest(\'.milestone-row\').remove()" class="btn-danger p-1" style="width:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center"><i class="bi bi-x"></i></button>';document.getElementById('milestoneList').appendChild(d);}
+function toggleMilestone(pid,mid,btn){fetch('/projects/'+pid+'/milestone/'+mid+'/toggle/',{method:'POST',headers:{'X-CSRFToken':csrfToken}}).then(r=>r.json()).then(d=>{btn.innerHTML=d.completed?'<i class="bi bi-check-circle-fill text-success" style="font-size:14px"></i>':'<i class="bi bi-circle text-secondary" style="font-size:14px"></i>';const span=btn.nextElementSibling;if(span){span.style.textDecoration=d.completed?'line-through':'none';span.style.color=d.completed?'#9ca3af':'#374151';}showToast(d.completed?'✓ Milestone done':'Milestone reopened');});}
+</script>
+{% endblock %}

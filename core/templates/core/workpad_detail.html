@@ -1,0 +1,53 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ entry.title }}{% endblock %}
+{% block topbar_title %}Workpad{% endblock %}
+{% block topbar_sub %}Entry detail{% endblock %}
+{% block topbar_actions %}
+<a href="/workpad/{{ entry.pk }}/edit/" class="btn-ghost btn-sm-custom"><i class="bi bi-pencil"></i> Edit</a>
+<a href="/workpad/{{ entry.pk }}/delete/" onclick="return confirm('Delete?')" class="btn-danger">Delete</a>
+<a href="/workpad/" class="btn-ghost btn-sm-custom"><i class="bi bi-arrow-left"></i> Back</a>
+{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-md-8">
+    <div class="card wp-color-{{ entry.color }}" style="border-radius:16px">
+      <div class="p-5">
+        <div class="d-flex align-items-start justify-content-between mb-4">
+          <div class="d-flex align-items-start gap-3">
+            <span style="font-size:32px">{% if entry.entry_type == 'meeting' %}🤝{% elif entry.entry_type == 'plan' %}📋{% elif entry.entry_type == 'idea' %}💡{% elif entry.entry_type == 'checklist' %}✅{% else %}📝{% endif %}</span>
+            <div>
+              <h1 style="font-size:20px;font-weight:800;color:{% if entry.is_done %}#9ca3af{% else %}#111827{% endif %};{% if entry.is_done %}text-decoration:line-through{% endif %}">{{ entry.title }}</h1>
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="badge-status badge-{{ entry.entry_type }}">{{ entry.get_entry_type_display }}</span>
+                <span class="badge-status badge-{{ entry.priority }}">{{ entry.get_priority_display }}</span>
+                {% if entry.is_pinned %}<span class="badge-status" style="background:#fef9c3;color:#713f12;border-color:#fde68a">📌 Pinned</span>{% endif %}
+                {% if entry.is_done %}<span class="badge-status badge-done">✓ Done</span>{% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+        {% if entry.content %}
+        <div style="background:rgba(255,255,255,.6);border-radius:12px;padding:20px;font-size:14px;color:#374151;line-height:1.8;white-space:pre-wrap">{{ entry.content }}</div>
+        {% endif %}
+        {% if entry.tag_list %}
+        <div class="mt-4 d-flex flex-wrap gap-2">{% for tag in entry.tag_list %}<span class="tag-chip">{{ tag }}</span>{% endfor %}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-4 mb-3">
+      <div class="card-title-custom mb-3">Details</div>
+      {% if entry.scheduled_date %}<div class="mb-3"><div class="text-muted-sm mb-1">Scheduled</div><div style="font-size:13px;font-weight:600;color:#111827"><i class="bi bi-calendar2 me-1 text-success"></i>{{ entry.scheduled_date|date:"l, N j, Y" }}</div></div>{% endif %}
+      {% if entry.project %}<div class="mb-3"><div class="text-muted-sm mb-1">Project</div><div style="font-size:13px;font-weight:600;color:#111827"><i class="bi bi-folder2 me-1 text-primary"></i>{{ entry.project.name }}</div></div>{% endif %}
+      {% if entry.client %}<div class="mb-3"><div class="text-muted-sm mb-1">Client</div><div style="font-size:13px;font-weight:600;color:#111827"><i class="bi bi-person me-1 text-warning"></i>{{ entry.client.name }}</div></div>{% endif %}
+      <div class="mb-3"><div class="text-muted-sm mb-1">Created</div><div style="font-size:12px;color:#6b7280">{{ entry.created_at|date:"N j, Y · g:i A" }}</div></div>
+      <div><div class="text-muted-sm mb-1">Last updated</div><div style="font-size:12px;color:#6b7280">{{ entry.updated_at|date:"N j, Y · g:i A" }}</div></div>
+    </div>
+    <div class="d-flex flex-column gap-2">
+      <form method="post" action="/workpad/{{ entry.pk }}/toggle-done/">{% csrf_token %}<button type="submit" class="btn-primary-custom w-100 justify-content-center">{% if entry.is_done %}<i class="bi bi-arrow-counterclockwise"></i> Mark as pending{% else %}<i class="bi bi-check-lg"></i> Mark as done{% endif %}</button></form>
+      <form method="post" action="/workpad/{{ entry.pk }}/toggle-pin/">{% csrf_token %}<button type="submit" class="btn-ghost w-100 justify-content-center">{% if entry.is_pinned %}📍 Unpin{% else %}📌 Pin{% endif %}</button></form>
+    </div>
+  </div>
+</div>
+{% endblock %}
